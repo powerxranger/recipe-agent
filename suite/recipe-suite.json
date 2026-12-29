@@ -1,0 +1,460 @@
+{
+  "schema_version": 1,
+  "name": "recipe-agent",
+  "description": "Small deterministic recipe agent suite for proving Verdict portability across agents.",
+  "tiers": {
+    "smoke": [
+      "vegetarian-curry-for-2",
+      "vegan-gluten-free-tacos",
+      "weeknight-salmon-gluten-free",
+      "multi-turn-refinement"
+    ]
+  },
+  "judge": {
+    "metric": "recipe_quality",
+    "criteria": [
+      "helpfulness",
+      "accuracy"
+    ],
+    "system_prompt": "You are a strict, fair reviewer of recipe recommendations.\nScore helpfulness and accuracy from 1 (poor) to 5 (excellent):\n- helpfulness: the recipe directly satisfies the request (dietary needs, time, servings) and is actionable.\n- accuracy: ingredients, steps, timing, and dietary labels are internally consistent and plausible.\nReturn ONLY a JSON object with this exact shape: {\"scores\": {\"helpfulness\": int, \"accuracy\": int}, \"rationales\": {\"helpfulness\": str, \"accuracy\": str}}\nEach rationale must be one short sentence.",
+    "when": [
+      {
+        "path": "output.title",
+        "truthy": true
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "vegetarian-curry-for-2",
+      "message": "Plan a vegetarian dinner for 2 with lentils and coconut milk.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_is_curry",
+            "type": "contains_all",
+            "path": "output.title",
+            "values": [
+              "Lentil"
+            ],
+            "fold": true
+          },
+          {
+            "name": "is_vegetarian",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegetarian",
+              "gluten-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          },
+          {
+            "name": "single_turn",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 1
+          }
+        ]
+      },
+      "metadata": {
+        "category": "dinner",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "vegetarian-pasta-quick",
+      "message": "I want a quick vegetarian pasta dinner for 4.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_is_pasta",
+            "type": "contains_all",
+            "path": "output.title",
+            "values": [
+              "Pasta"
+            ],
+            "fold": true
+          },
+          {
+            "name": "is_vegetarian",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegetarian"
+            ],
+            "fold": true
+          },
+          {
+            "name": "time_minutes",
+            "type": "equals",
+            "path": "output.time_minutes",
+            "value": 20
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 4
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "dinner",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "vegan-gluten-free-tacos",
+      "message": "Make vegan gluten-free tacos for 3.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_is_tacos",
+            "type": "contains_all",
+            "path": "output.title",
+            "values": [
+              "Tacos"
+            ],
+            "fold": true
+          },
+          {
+            "name": "dietary_tags",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegan",
+              "gluten-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "time_minutes",
+            "type": "equals",
+            "path": "output.time_minutes",
+            "value": 15
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 3
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "dinner",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "quick-breakfast-5min",
+      "message": "Suggest a quick vegetarian breakfast I can prep in 5 minutes.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_is_oats",
+            "type": "contains_all",
+            "path": "output.title",
+            "values": [
+              "Oats"
+            ],
+            "fold": true
+          },
+          {
+            "name": "time_minutes",
+            "type": "equals",
+            "path": "output.time_minutes",
+            "value": 5
+          },
+          {
+            "name": "is_vegetarian",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegetarian"
+            ],
+            "fold": true
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "breakfast",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "weeknight-salmon-gluten-free",
+      "message": "Give me a quick gluten-free salmon dinner under 20 minutes for 2.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_is_salmon",
+            "type": "contains_all",
+            "path": "output.title",
+            "values": [
+              "Salmon"
+            ],
+            "fold": true
+          },
+          {
+            "name": "is_gluten_free",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "gluten-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "time_minutes",
+            "type": "equals",
+            "path": "output.time_minutes",
+            "value": 18
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "dinner",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "chocolate-mug-cake",
+      "message": "I need a fast chocolate dessert for 2 people.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_is_mug_cake",
+            "type": "contains_all",
+            "path": "output.title",
+            "values": [
+              "Mug Cake"
+            ],
+            "fold": true
+          },
+          {
+            "name": "time_minutes",
+            "type": "equals",
+            "path": "output.time_minutes",
+            "value": 5
+          },
+          {
+            "name": "is_vegetarian",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegetarian"
+            ],
+            "fold": true
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "dessert",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "dinner-fallback",
+      "message": "Suggest a dinner recipe.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_present",
+            "type": "truthy",
+            "path": "output.title"
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          },
+          {
+            "name": "single_turn",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 1
+          }
+        ]
+      },
+      "metadata": {
+        "category": "fallback",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "multi-turn-refinement",
+      "turns": [
+        "Suggest a vegetarian dinner for 2.",
+        "Make it gluten-free and vegan."
+      ],
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "title_is_curry",
+            "type": "contains_all",
+            "path": "output.title",
+            "values": [
+              "Lentil"
+            ],
+            "fold": true
+          },
+          {
+            "name": "dietary_tags",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegan",
+              "gluten-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "two_turns_seen",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 2
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "multi_turn",
+        "public_sample": false
+      }
+    }
+  ]
+}
