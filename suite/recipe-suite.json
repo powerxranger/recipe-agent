@@ -98,9 +98,9 @@
             "min": 40
           },
           {
-            "name": "title_is_pasta",
+            "name": "mentions_pasta",
             "type": "contains_all",
-            "path": "output.title",
+            "path": "$text",
             "values": [
               "pasta"
             ],
