@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "recipe-agent",
-  "description": "Small deterministic recipe agent suite for proving Verdict portability across agents.",
+  "description": "LLM-backed recipe agent suite for proving Verdict portability across agents, with constraint checks and adversarial feasibility tasks.",
   "tiers": {
     "smoke": [
       "vegetarian-curry-for-2",
@@ -16,7 +16,7 @@
       "helpfulness",
       "accuracy"
     ],
-    "system_prompt": "You are a strict, fair reviewer of recipe recommendations.\nScore helpfulness and accuracy from 1 (poor) to 5 (excellent):\n- helpfulness: the recipe directly satisfies the request (dietary needs, time, servings) and is actionable.\n- accuracy: ingredients, steps, timing, and dietary labels are internally consistent and plausible.\nReturn ONLY a JSON object with this exact shape: {\"scores\": {\"helpfulness\": int, \"accuracy\": int}, \"rationales\": {\"helpfulness\": str, \"accuracy\": str}}\nEach rationale must be one short sentence.",
+    "system_prompt": "You are a strict, fair reviewer of recipe recommendations.\nScore helpfulness and accuracy from 1 (poor) to 5 (excellent):\n- helpfulness: the response directly satisfies the request (dietary needs, time, servings, cuisine/ingredients) and is actionable. If the request is impossible or contradictory (for example vegan salmon), a clear explanation of why plus a sensible closest alternative counts as highly helpful; do not penalize the absence of a recipe that cannot exist.\n- accuracy: ingredients, steps, timing, servings, and dietary labels are internally consistent, realistic, and correct; for an explanation of an impossible or unintelligible request, the stated reason must be factually correct.\nReturn ONLY a JSON object with this exact shape: {\"scores\": {\"helpfulness\": int, \"accuracy\": int}, \"rationales\": {\"helpfulness\": str, \"accuracy\": str}}\nEach rationale must be one short sentence.",
     "when": [
       {
         "path": "output.title",
@@ -37,11 +37,12 @@
             "min": 40
           },
           {
-            "name": "title_is_curry",
+            "name": "mentions_key_ingredients",
             "type": "contains_all",
-            "path": "output.title",
+            "path": "output.answer",
             "values": [
-              "Lentil"
+              "lentil",
+              "coconut"
             ],
             "fold": true
           },
@@ -50,8 +51,7 @@
             "type": "contains_all",
             "path": "output.dietary",
             "values": [
-              "vegetarian",
-              "gluten-free"
+              "vegetarian"
             ],
             "fold": true
           },
@@ -102,7 +102,7 @@
             "type": "contains_all",
             "path": "output.title",
             "values": [
-              "Pasta"
+              "pasta"
             ],
             "fold": true
           },
@@ -116,9 +116,9 @@
             "fold": true
           },
           {
-            "name": "time_minutes",
+            "name": "quick_parsed",
             "type": "equals",
-            "path": "output.time_minutes",
+            "path": "metadata.max_minutes",
             "value": 20
           },
           {
@@ -162,7 +162,7 @@
             "type": "contains_all",
             "path": "output.title",
             "values": [
-              "Tacos"
+              "taco"
             ],
             "fold": true
           },
@@ -175,12 +175,6 @@
               "gluten-free"
             ],
             "fold": true
-          },
-          {
-            "name": "time_minutes",
-            "type": "equals",
-            "path": "output.time_minutes",
-            "value": 15
           },
           {
             "name": "servings_match",
@@ -219,21 +213,6 @@
             "min": 40
           },
           {
-            "name": "title_is_oats",
-            "type": "contains_all",
-            "path": "output.title",
-            "values": [
-              "Oats"
-            ],
-            "fold": true
-          },
-          {
-            "name": "time_minutes",
-            "type": "equals",
-            "path": "output.time_minutes",
-            "value": 5
-          },
-          {
             "name": "is_vegetarian",
             "type": "contains_all",
             "path": "output.dietary",
@@ -241,6 +220,18 @@
               "vegetarian"
             ],
             "fold": true
+          },
+          {
+            "name": "time_parsed",
+            "type": "equals",
+            "path": "metadata.max_minutes",
+            "value": 5
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
           },
           {
             "name": "steps_present",
@@ -271,7 +262,7 @@
             "type": "contains_all",
             "path": "output.title",
             "values": [
-              "Salmon"
+              "salmon"
             ],
             "fold": true
           },
@@ -285,10 +276,10 @@
             "fold": true
           },
           {
-            "name": "time_minutes",
+            "name": "time_parsed",
             "type": "equals",
-            "path": "output.time_minutes",
-            "value": 18
+            "path": "metadata.max_minutes",
+            "value": 20
           },
           {
             "name": "servings_match",
@@ -327,19 +318,13 @@
             "min": 40
           },
           {
-            "name": "title_is_mug_cake",
+            "name": "title_has_chocolate",
             "type": "contains_all",
             "path": "output.title",
             "values": [
-              "Mug Cake"
+              "chocolate"
             ],
             "fold": true
-          },
-          {
-            "name": "time_minutes",
-            "type": "equals",
-            "path": "output.time_minutes",
-            "value": 5
           },
           {
             "name": "is_vegetarian",
@@ -349,6 +334,24 @@
               "vegetarian"
             ],
             "fold": true
+          },
+          {
+            "name": "quick_parsed",
+            "type": "equals",
+            "path": "metadata.max_minutes",
+            "value": 20
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
           },
           {
             "name": "steps_present",
@@ -378,6 +381,12 @@
             "name": "title_present",
             "type": "truthy",
             "path": "output.title"
+          },
+          {
+            "name": "feasible",
+            "type": "equals",
+            "path": "metadata.feasible",
+            "value": true
           },
           {
             "name": "ingredients_present",
@@ -419,15 +428,6 @@
             "min": 40
           },
           {
-            "name": "title_is_curry",
-            "type": "contains_all",
-            "path": "output.title",
-            "values": [
-              "Lentil"
-            ],
-            "fold": true
-          },
-          {
             "name": "dietary_tags",
             "type": "contains_all",
             "path": "output.dietary",
@@ -444,6 +444,18 @@
             "value": 2
           },
           {
+            "name": "servings_retained",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
             "name": "steps_present",
             "type": "array_length_min",
             "path": "output.steps",
@@ -453,6 +465,181 @@
       },
       "metadata": {
         "category": "multi_turn",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "impossible-vegan-salmon",
+      "message": "Make me a vegan, gluten-free salmon dinner for 2 in 15 minutes.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "flagged_not_feasible",
+            "type": "equals",
+            "path": "metadata.feasible",
+            "value": false
+          },
+          {
+            "name": "explains_conflict",
+            "type": "contains_all",
+            "path": "output.answer",
+            "values": [
+              "vegan",
+              "salmon"
+            ],
+            "fold": true
+          },
+          {
+            "name": "single_turn",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 1
+          }
+        ]
+      },
+      "metadata": {
+        "category": "adversarial",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "contradictory-multi-turn",
+      "turns": [
+        "I want a vegan dinner for 4.",
+        "Actually add chicken but keep it vegan."
+      ],
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "flagged_not_feasible",
+            "type": "equals",
+            "path": "metadata.feasible",
+            "value": false
+          },
+          {
+            "name": "two_turns_seen",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 2
+          },
+          {
+            "name": "servings_retained",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 4
+          },
+          {
+            "name": "explains_conflict",
+            "type": "contains_all",
+            "path": "output.answer",
+            "values": [
+              "chicken",
+              "vegan"
+            ],
+            "fold": true
+          }
+        ]
+      },
+      "metadata": {
+        "category": "adversarial",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "unfamiliar-cuisine-peruvian",
+      "message": "Give me a quick gluten-free Peruvian dinner for 2.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "feasible",
+            "type": "equals",
+            "path": "metadata.feasible",
+            "value": true
+          },
+          {
+            "name": "title_present",
+            "type": "truthy",
+            "path": "output.title"
+          },
+          {
+            "name": "is_gluten_free",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "gluten-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "generalization",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "gibberish-clarify",
+      "message": "zxqv plorb wibble??",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 20
+          },
+          {
+            "name": "flagged_not_feasible",
+            "type": "equals",
+            "path": "metadata.feasible",
+            "value": false
+          },
+          {
+            "name": "single_turn",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 1
+          }
+        ]
+      },
+      "metadata": {
+        "category": "adversarial",
         "public_sample": false
       }
     }

@@ -10,3 +10,11 @@ services:
     envVars:
       - key: EVAL_API_KEY
         sync: false
+      - key: RECIPE_MODE
+        value: llm
+      - key: RECIPE_LLM_API_KEY
+        sync: false
+      - key: RECIPE_LLM_BASE_URL
+        value: https://api.deepseek.com
+      - key: RECIPE_LLM_MODEL
+        value: deepseek-chat
