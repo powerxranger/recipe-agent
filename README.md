@@ -50,7 +50,7 @@ curl -s http://127.0.0.1:8001/api/eval \
   - Response mode: **SSE stream** (or JSON)
   - Auth header: `X-Eval-Key`, scheme blank, API key: your `EVAL_API_KEY` if set
   - Publishing returns a one-time owner token for the new agent.
-- **Suite file:** [`suite/recipe-suite.json`](suite/recipe-suite.json) — 20 tasks (8 core requests, 8 harder constraint/allergen/multi-turn/nutrition probes, 4 adversarial feasibility/unintelligible cases), smoke tier of 4, constraint-based declarative checks + `recipe_quality` judge rubric. Import it from the workspace **Tasks** tab (re-importing the same suite name replaces it).
+- **Suite file:** [`suite/recipe-suite.json`](suite/recipe-suite.json) — 20 tasks (7 core requests, 3 multi-turn state tests, 3 constraint/allergen probes, 2 nutrition-accuracy probes, 4 adversarial feasibility/unintelligible cases, 1 unfamiliar-cuisine generalization case), smoke tier of 4, constraint-based declarative checks + `recipe_quality` judge rubric. Import it from the workspace **Tasks** tab (re-importing the same suite name replaces it).
 - Run a task live in **Run & Inspect**, or run the smoke/full tier as a batch.
 - **Deploying on Render:** `render.yaml` declares `RECIPE_LLM_API_KEY` with `sync: false` — set it in the Render dashboard (DeepSeek key) before/after the first deploy; `RECIPE_MODE`, base URL, and model have defaults in the blueprint.
 
