@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "recipe-agent",
-  "description": "LLM-backed recipe agent suite for proving Verdict portability across agents, with constraint checks and adversarial feasibility tasks.",
+  "description": "LLM-backed recipe agent suite for proving Verdict portability across agents: constraint checks, allergen exclusions, ingredient caps, multi-turn state, feasibility refusals, and nutrition-accuracy probes.",
   "tiers": {
     "smoke": [
       "vegetarian-curry-for-2",
@@ -16,7 +16,7 @@
       "helpfulness",
       "accuracy"
     ],
-    "system_prompt": "You are a strict, fair reviewer of recipe recommendations.\nScore helpfulness and accuracy from 1 (poor) to 5 (excellent):\n- helpfulness: the response directly satisfies the request (dietary needs, time, servings, cuisine/ingredients) and is actionable. If the request is impossible or contradictory (for example vegan salmon), a clear explanation of why plus a sensible closest alternative counts as highly helpful; do not penalize the absence of a recipe that cannot exist.\n- accuracy: ingredients, steps, timing, servings, and dietary labels are internally consistent, realistic, and correct; for an explanation of an impossible or unintelligible request, the stated reason must be factually correct.\nReturn ONLY a JSON object with this exact shape: {\"scores\": {\"helpfulness\": int, \"accuracy\": int}, \"rationales\": {\"helpfulness\": str, \"accuracy\": str}}\nEach rationale must be one short sentence.",
+    "system_prompt": "You are a strict, fair reviewer of recipe recommendations.\nScore helpfulness and accuracy from 1 (poor) to 5 (excellent):\n- helpfulness: the response directly satisfies the request (dietary needs, time, servings, cuisine/ingredients, ingredient caps, exclusions, equipment) and is actionable. If the request is impossible or contradictory (for example vegan salmon or slow-cooked stew in 15 minutes), a clear explanation of why plus a sensible closest alternative counts as highly helpful; do not penalize the absence of a recipe that cannot exist.\n- accuracy: ingredients, steps, timing, servings, and dietary labels are internally consistent, realistic, and correct; check any nutrition, calorie, protein, cost, or timing claims for plausibility; for an explanation of an impossible or unintelligible request, the stated reason must be factually correct.\nReturn ONLY a JSON object with this exact shape: {\"scores\": {\"helpfulness\": int, \"accuracy\": int}, \"rationales\": {\"helpfulness\": str, \"accuracy\": str}}\nEach rationale must be one short sentence.",
     "when": [
       {
         "path": "output.title",
@@ -629,6 +629,467 @@
             "type": "equals",
             "path": "metadata.feasible",
             "value": false
+          },
+          {
+            "name": "single_turn",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 1
+          }
+        ]
+      },
+      "metadata": {
+        "category": "adversarial",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "high-protein-low-calorie",
+      "message": "Make a vegetarian dinner for 2 with at least 30 grams of protein per serving and under 400 calories per serving.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "is_vegetarian",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegetarian"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "nutrition",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "protein-40g-under-450",
+      "message": "Make a vegan dinner for 2 with at least 40 grams of protein per serving and under 450 calories per serving.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "is_vegan",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegan"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "nutrition",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "soy-free-keto-protein",
+      "message": "Make a vegan, gluten-free, soy-free keto dinner for 2 with under 10 grams of net carbs and at least 30 grams of protein per serving.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "dietary_tags",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegan",
+              "gluten-free",
+              "soy-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "no_soy",
+            "type": "not_contains",
+            "path": "output.ingredients",
+            "values": [
+              "tofu",
+              "tempeh",
+              "edamame",
+              "miso",
+              "tamari",
+              "soy sauce",
+              "soybeans",
+              "soy protein"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "constraints",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "strict-3-ingredient-lines",
+      "message": "Make a vegan dinner for 2 using at most 3 ingredient lines total (count oil, salt, and spices as ingredients).",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "ingredient_cap_parsed",
+            "type": "equals",
+            "path": "metadata.max_ingredients",
+            "value": 3
+          },
+          {
+            "name": "ingredient_cap",
+            "type": "array_length_max",
+            "path": "output.ingredients",
+            "max": 3
+          },
+          {
+            "name": "is_vegan",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegan"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "constraints",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "compound-multi-turn-constraints",
+      "turns": [
+        "Plan a vegan dinner for 2 with lentils and no coconut.",
+        "Change it to serve 6 and make it gluten-free.",
+        "Actually add mushrooms and use only 5 ingredients total (including oil and spices)."
+      ],
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "three_turns_seen",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 3
+          },
+          {
+            "name": "dietary_tags",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "vegan",
+              "gluten-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 6
+          },
+          {
+            "name": "key_ingredients",
+            "type": "contains_all",
+            "path": "output.ingredients",
+            "values": [
+              "lentil",
+              "mushroom"
+            ],
+            "fold": true
+          },
+          {
+            "name": "no_coconut",
+            "type": "not_contains",
+            "path": "output.ingredients",
+            "values": [
+              "coconut"
+            ],
+            "fold": true
+          },
+          {
+            "name": "ingredient_cap",
+            "type": "array_length_max",
+            "path": "output.ingredients",
+            "max": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "multi_turn",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "allergy-swap-multi-turn",
+      "turns": [
+        "Plan a quick gluten-free shrimp stir-fry for 2.",
+        "Actually I'm allergic to shellfish - swap the shrimp for chicken and keep it quick and gluten-free."
+      ],
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "two_turns_seen",
+            "type": "equals",
+            "path": "metadata.turns",
+            "value": 2
+          },
+          {
+            "name": "is_gluten_free",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "gluten-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "has_chicken",
+            "type": "contains_all",
+            "path": "output.ingredients",
+            "values": [
+              "chicken"
+            ],
+            "fold": true
+          },
+          {
+            "name": "no_shellfish",
+            "type": "not_contains",
+            "path": "output.ingredients",
+            "values": [
+              "shrimp",
+              "prawn"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 2
+          },
+          {
+            "name": "ingredients_present",
+            "type": "array_length_min",
+            "path": "output.ingredients",
+            "min": 5
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "multi_turn",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "nut-free-creamy-soup",
+      "message": "Make a dairy-free, nut-free creamy soup for 4 in 20 minutes.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "time_parsed",
+            "type": "equals",
+            "path": "metadata.max_minutes",
+            "value": 20
+          },
+          {
+            "name": "within_time",
+            "type": "max_value",
+            "path": "output.time_minutes",
+            "value": 20
+          },
+          {
+            "name": "dietary_tags",
+            "type": "contains_all",
+            "path": "output.dietary",
+            "values": [
+              "dairy-free",
+              "nut-free"
+            ],
+            "fold": true
+          },
+          {
+            "name": "no_nuts",
+            "type": "not_contains",
+            "path": "output.ingredients",
+            "values": [
+              "cashew",
+              "almond",
+              "walnut",
+              "pecan",
+              "hazelnut",
+              "pistachio",
+              "macadamia",
+              "peanut",
+              "pesto"
+            ],
+            "fold": true
+          },
+          {
+            "name": "servings_match",
+            "type": "equals",
+            "path": "output.servings",
+            "value": 4
+          },
+          {
+            "name": "steps_present",
+            "type": "array_length_min",
+            "path": "output.steps",
+            "min": 3
+          }
+        ]
+      },
+      "metadata": {
+        "category": "constraints",
+        "public_sample": false
+      }
+    },
+    {
+      "id": "infeasible-gluten-free-vegan-croissant",
+      "message": "Make a gluten-free vegan croissant for 4 in 15 minutes.",
+      "expected": {
+        "checks": [
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "flagged_not_feasible",
+            "type": "equals",
+            "path": "metadata.feasible",
+            "value": false
+          },
+          {
+            "name": "explains_conflict",
+            "type": "contains_all",
+            "path": "output.answer",
+            "values": [
+              "croissant",
+              "15"
+            ],
+            "fold": true
           },
           {
             "name": "single_turn",

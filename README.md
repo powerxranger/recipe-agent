@@ -4,7 +4,7 @@ A small LLM-backed recipe agent that speaks **Verdict's generic eval protocol** 
 
 **Live Verdict workspace:** https://verdict-workbench.vercel.app/agents/recipe-agent
 
-- **LLM pipeline (default):** `parse_request` extracts structured constraints from the conversation, `generate_recipe` produces a structured recipe in JSON mode, and `format_answer` normalizes the output in code. It uses an OpenAI-compatible chat API (DeepSeek by default) with two LLM calls per request and no recipe database.
+- **LLM pipeline (default):** `parse_request` extracts structured constraints from the conversation (dietary tags, time and serving bounds, ingredient caps, exclusions/allergens, equipment, multi-turn refinements), `generate_recipe` produces a structured recipe in JSON mode, and `format_answer` normalizes the output in code. It uses an OpenAI-compatible chat API (DeepSeek by default) with two LLM calls per request and no recipe database.
 - **Honest feasibility handling:** impossible or contradictory requests (e.g. vegan salmon, vegan chicken) and unintelligible requests are flagged `feasible=false` with an explanation and a closest compliant alternative instead of fabricated compliance.
 - **Deterministic fallback:** set `RECIPE_MODE=deterministic` for the original keyword/dietary lookup over a small static recipe table. No network calls; used by CI to test the protocol without an API key.
 - `POST /api/eval` supports **both** transports via content negotiation:
@@ -50,7 +50,7 @@ curl -s http://127.0.0.1:8001/api/eval \
   - Response mode: **SSE stream** (or JSON)
   - Auth header: `X-Eval-Key`, scheme blank, API key: your `EVAL_API_KEY` if set
   - Publishing returns a one-time owner token for the new agent.
-- **Suite file:** [`suite/recipe-suite.json`](suite/recipe-suite.json) — 12 tasks (8 core requests, 3 adversarial feasibility/unintelligible cases, 1 unfamiliar-cuisine generalization case), smoke tier of 4, constraint-based declarative checks + `recipe_quality` judge rubric. Import it from the workspace **Tasks** tab (re-importing the same suite name replaces it).
+- **Suite file:** [`suite/recipe-suite.json`](suite/recipe-suite.json) — 20 tasks (8 core requests, 8 harder constraint/allergen/multi-turn/nutrition probes, 4 adversarial feasibility/unintelligible cases), smoke tier of 4, constraint-based declarative checks + `recipe_quality` judge rubric. Import it from the workspace **Tasks** tab (re-importing the same suite name replaces it).
 - Run a task live in **Run & Inspect**, or run the smoke/full tier as a batch.
 - **Deploying on Render:** `render.yaml` declares `RECIPE_LLM_API_KEY` with `sync: false` — set it in the Render dashboard (DeepSeek key) before/after the first deploy; `RECIPE_MODE`, base URL, and model have defaults in the blueprint.
 

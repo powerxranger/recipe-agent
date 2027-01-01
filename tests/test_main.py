@@ -244,6 +244,34 @@ def test_llm_pipeline_json_eval(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "constraints" in calls[1][1]["content"]
 
 
+def test_llm_pipeline_propagates_extra_constraints(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RECIPE_MODE", "llm")
+    calls = _install_fake_llm(
+        monkeypatch,
+        parse_reply=_parse_reply(
+            max_minutes=10,
+            max_ingredients=4,
+            exclusions=["coconut"],
+            equipment=["microwave"],
+        ),
+    )
+
+    response = client.post(
+        "/api/eval",
+        json={"input": {"message": "Microwave dinner for 2 in 10 minutes, 4 ingredients, no coconut."}},
+    )
+    assert response.status_code == 200, response.text
+    metadata = response.json()["metadata"]
+    assert metadata["max_minutes"] == 10
+    assert metadata["max_ingredients"] == 4
+    assert metadata["exclusions"] == ["coconut"]
+    assert metadata["equipment"] == ["microwave"]
+    generate_prompt = calls[1][1]["content"]
+    assert '"max_ingredients": 4' in generate_prompt
+    assert '"exclusions": ["coconut"]' in generate_prompt
+    assert '"equipment": ["microwave"]' in generate_prompt
+
+
 def test_llm_pipeline_sse_eval(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RECIPE_MODE", "llm")
     _install_fake_llm(monkeypatch)

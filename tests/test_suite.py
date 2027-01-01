@@ -15,7 +15,7 @@ def _load_suite() -> dict:
 def test_suite_has_unique_tasks_and_valid_smoke_tier() -> None:
     suite = _load_suite()
     task_ids = [task["id"] for task in suite["tasks"]]
-    assert len(task_ids) == len(set(task_ids)) == 12
+    assert len(task_ids) == len(set(task_ids)) == 20
     assert set(suite["tiers"]["smoke"]).issubset(set(task_ids))
     assert len(suite["tiers"]["smoke"]) == 4
     for task in suite["tasks"]:

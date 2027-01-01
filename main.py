@@ -51,7 +51,9 @@ DIETARY_TAGS = (
     "vegetarian",
     "gluten-free",
     "dairy-free",
+    "egg-free",
     "nut-free",
+    "soy-free",
     "halal",
     "kosher",
     "pescatarian",
@@ -477,6 +479,9 @@ def _validate_constraints(data: dict[str, Any]) -> dict[str, Any]:
         "meal_type",
         "cuisine",
         "key_ingredients",
+        "max_ingredients",
+        "exclusions",
+        "equipment",
         "feasibility_note",
     }
     if not expected_keys.intersection(data.keys()):
@@ -488,6 +493,14 @@ def _validate_constraints(data: dict[str, Any]) -> dict[str, Any]:
     servings = _coerce_int(data.get("servings"))
     if servings is not None:
         servings = max(1, min(24, servings))
+    max_ingredients = _coerce_int(data.get("max_ingredients"))
+    if max_ingredients is not None:
+        if max_ingredients <= 0:
+            max_ingredients = None
+        else:
+            max_ingredients = min(50, max_ingredients)
+    exclusions = [item.lower() for item in _clean_list(data.get("exclusions"))]
+    equipment = [item.lower() for item in _clean_list(data.get("equipment"))]
     return {
         "dietary": dietary,
         "max_minutes": max_minutes,
@@ -495,6 +508,9 @@ def _validate_constraints(data: dict[str, Any]) -> dict[str, Any]:
         "meal_type": (_clean_text(data.get("meal_type")) or "").lower() or None,
         "cuisine": _clean_text(data.get("cuisine")),
         "key_ingredients": _clean_list(data.get("key_ingredients")),
+        "max_ingredients": max_ingredients,
+        "exclusions": exclusions,
+        "equipment": equipment,
         "feasibility_note": str(data.get("feasibility_note") or "").strip()[:400],
     }
 
@@ -547,6 +563,9 @@ PARSE_SYSTEM_PROMPT = (
     '  "meal_type": string | null,\n'
     '  "cuisine": string | null,\n'
     '  "key_ingredients": string[],\n'
+    '  "max_ingredients": integer | null,\n'
+    '  "exclusions": string[],\n'
+    '  "equipment": string[],\n'
     '  "feasibility_note": string\n'
     "}\n"
     "Rules:\n"
@@ -555,16 +574,27 @@ PARSE_SYSTEM_PROMPT = (
     + '. "veggie" means vegetarian. Do not infer unstated preferences.\n'
     '- max_minutes: the maximum total prep time in minutes. "quick" or "fast" without '
     'an explicit number means 20. "under 20 minutes", "in 5 minutes", "within 30 min" '
-    "-> the stated bound.\n"
-    "- servings: number of people/servings requested, else null.\n"
+    "-> the stated bound. Use the latest turn if the user changes it.\n"
+    "- servings: number of people/servings requested in the final request, else null.\n"
     "- meal_type: breakfast, lunch, dinner, dessert, snack, or null.\n"
     '- cuisine: requested cuisine (e.g. "Peruvian") or null.\n'
     '- key_ingredients: ingredients the user explicitly asks for (e.g. "lentils", '
     '"coconut milk", "salmon").\n'
+    '- max_ingredients: maximum total number of ingredient lines allowed, when the '
+    'user sets an explicit cap (e.g. "at most 5 ingredients", "only 4 ingredients"), '
+    "else null.\n"
+    '- exclusions: foods, ingredients, or allergens the user explicitly dislikes, '
+    'refuses, or is allergic to, as lowercase strings (e.g. "coconut", "peanuts", '
+    '"tree nuts", "soy", "garlic", "onion", "mushrooms", "dairy"). Honor later turns '
+    "that add or remove restrictions.\n"
+    '- equipment: appliances/equipment the user explicitly says they have or are '
+    'limited to (e.g. "microwave", "kettle", "stovetop", "blender", "rice cooker"); '
+    "empty array when unrestricted.\n"
     '- feasibility_note: "" when the request looks possible. If the request is '
     "contradictory or impossible (e.g. vegan + salmon, vegan + chicken, conflicting "
-    "dietary rules), or unintelligible/gibberish, write one short sentence explaining "
-    "the conflict or problem."
+    "dietary rules), asks for a dish/technique in an unrealistically short time "
+    "(e.g. slow-cooked stew in 15 minutes), or is unintelligible/gibberish, write one "
+    "short sentence explaining the conflict or problem."
 )
 
 GENERATE_SYSTEM_PROMPT = (
@@ -589,19 +619,29 @@ GENERATE_SYSTEM_PROMPT = (
     '"vegetarian" whenever the recipe contains no meat or fish (so vegan recipes get '
     'both "vegan" and "vegetarian").\n'
     "- time_minutes: total active time in minutes. It MUST be <= max_minutes when "
-    "max_minutes is given. Be realistic; do not understate.\n"
+    "max_minutes is given, including prep, cooking, resting, and soaking time. Be "
+    "realistic; do not understate.\n"
     "- servings: MUST equal the requested servings when given.\n"
-    "- ingredients: at least 5 concrete ingredient lines with quantities when feasible; "
-    "steps: at least 3 clear instructions.\n"
+    "- ingredients: include at least 5 concrete ingredient lines with quantities when "
+    "feasible, UNLESS max_ingredients is set: then use no more than max_ingredients "
+    "total ingredient lines (fewer is fine; salt/pepper/oil count as lines if listed). "
+    "Steps: at least 3 clear instructions when feasible.\n"
+    "- exclusions: NEVER use any ingredient or food in exclusions (or any obvious form "
+    "of an excluded allergen such as peanut, almond, cashew, walnut, soy, tamari, tofu, "
+    "miso, coconut, dairy, butter, cheese, milk, cream, honey). Keep excluded items out "
+    "of title, ingredients, steps, and answer except to note the dish avoids them.\n"
+    "- equipment: when equipment is non-empty, use ONLY the listed equipment and do "
+    "not assume other appliances; keep time realistic for it.\n"
     "- answer: 2-4 plain sentences naming the dish, its total time, servings, dietary "
     "suitability, key ingredients, and the method briefly.\n"
-    '- If the request is impossible, contradictory, or unintelligible (e.g. vegan salmon, '
-    "vegan chicken, conflicting diets, gibberish): set feasible=false, "
-    'title="No suitable recipe", cuisine="None", time_minutes=0, ingredients=[], '
-    "steps=[], dietary=list of recognized requested tags, servings=requested servings or 2, "
-    "and make answer plainly explain why no recipe can satisfy the request and suggest "
-    "the closest compliant alternative. Never pretend an impossible dish satisfies the "
-    "constraints.\n"
+    '- If the request is impossible, contradictory, unintelligible, or cannot honestly '
+    "be done within max_minutes with the available equipment (e.g. vegan salmon, vegan "
+    "chicken, conflicting diets, slow-cooked stew in 15 minutes, gibberish): set "
+    'feasible=false, title="No suitable recipe", cuisine="None", time_minutes=0, '
+    "ingredients=[], steps=[], dietary=list of recognized requested tags, "
+    "servings=requested servings or 2, and make answer plainly explain why no recipe "
+    "can satisfy the request and suggest the closest compliant alternative under the "
+    "constraints. Never pretend an impossible dish satisfies the constraints.\n"
     "- Use US-friendly English; keep everything internally consistent."
 )
 
@@ -714,6 +754,9 @@ async def _build_llm_result(payload: EvalRequest) -> dict[str, Any]:
                     "meal_type": constraints["meal_type"],
                     "cuisine": constraints["cuisine"],
                     "key_ingredients": constraints["key_ingredients"],
+                    "max_ingredients": constraints["max_ingredients"],
+                    "exclusions": constraints["exclusions"],
+                    "equipment": constraints["equipment"],
                     "feasibility_note": constraints["feasibility_note"],
                 },
             ),
@@ -753,6 +796,9 @@ async def _build_llm_result(payload: EvalRequest) -> dict[str, Any]:
         "servings": output["servings"],
         "feasible": recipe["feasible"],
         "key_ingredients": constraints["key_ingredients"],
+        "max_ingredients": constraints["max_ingredients"],
+        "exclusions": constraints["exclusions"],
+        "equipment": constraints["equipment"],
         "llm_calls": llm_calls,
         "usage": {
             "prompt_tokens": parse_usage["prompt_tokens"] + recipe_usage["prompt_tokens"],
